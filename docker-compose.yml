@@ -1,0 +1,148 @@
+version: '3.8'
+
+services:
+  # ================================
+  # Service MySQL
+  # ================================
+  mysql:
+    image: mysql:latest
+    container_name: mysql-container
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # ================================
+  # Service Consul (Service Discovery)
+  # ================================
+  consul:
+    image: consul:1.15.4
+    container_name: consul-container
+    ports:
+      - "8500:8500"
+    networks:
+      - microservices-network
+    command: agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0
+
+  # ================================
+  # Service Gateway
+  # ================================
+  gateway-service:
+    build:
+      context: ./gatewayService
+    container_name: gateway-container
+    ports:
+      - "8888:8888"
+    depends_on:
+      - mysql
+      - consul
+    networks:
+      - microservices-network
+    environment:
+      # Configuration Consul
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_CLOUD_CONSUL_DISCOVERY_ENABLED: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_REGISTER: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: 'true'
+    restart: on-failure
+
+  # ================================
+  # Service Client
+  # ================================
+  client-service:
+    build:
+      context: ./clientService
+    container_name: client-container
+    ports:
+      - "8088:8088"
+    depends_on:
+      - mysql
+      - consul
+      - gateway-service
+    networks:
+      - microservices-network
+    environment:
+      # Configuration Consul
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_CLOUD_CONSUL_DISCOVERY_ENABLED: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_REGISTER: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: 'true'
+      # Configuration MySQL
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/Micro_ClientDB?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      # Configuration JPA
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: 'true'
+    restart: on-failure
+
+  # ================================
+  # Service Voiture
+  # ================================
+  voiture-service:
+    build:
+      context: ./voitureService
+    container_name: voiture-container
+    ports:
+      - "8089:8089"
+    depends_on:
+      - mysql
+      - consul
+      - gateway-service
+    networks:
+      - microservices-network
+    environment:
+      # Configuration Consul
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_CLOUD_CONSUL_DISCOVERY_ENABLED: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_REGISTER: 'true'
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: 'true'
+      # Configuration MySQL
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/Micro_VoitureDB?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      # Configuration JPA
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: 'true'
+    restart: on-failure
+
+  # ================================
+  # Service phpMyAdmin
+  # ================================
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin-container
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "8081:80"
+    depends_on:
+      - mysql
+    networks:
+      - microservices-network
+
+# ================================
+# Réseau Docker
+# ================================
+networks:
+  microservices-network:
+    driver: bridge
+
+# ================================
+# Volumes persistants
+# ================================
+volumes:
+  mysql-data:

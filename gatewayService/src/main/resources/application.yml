@@ -1,0 +1,19 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: GATEWAY
+  cloud:
+    consul:
+      host: ${SPRING_CLOUD_CONSUL_HOST:localhost}
+      port: ${SPRING_CLOUD_CONSUL_PORT:8500}
+      discovery:
+        service-name: ${spring.application.name}
+        prefer-ip-address: true
+        enabled: ${SPRING_CLOUD_CONSUL_DISCOVERY_ENABLED:true}
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
