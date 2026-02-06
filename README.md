@@ -1,4 +1,4 @@
-# TP25 - Docker & Microservices avec Consul
+# Docker & Microservices avec Consul
 
 ## 🎯 Objectifs du Lab
 
